@@ -183,6 +183,9 @@ bottles-cli reg add -b "Dither Boy" -k 'HKEY_CURRENT_USER\Software\Wine\X11 Driv
 bottles-cli run -b "Dither Boy" -p "Dither Boy"
 ```
 
+## Known issues
+- **Thin white lines on the right and bottom edge of the window.** These come from a resize border about 4 pixels wide that Electron keeps around the window. On Windows that border is invisible; Wine draws it in its light default colours. The lines are purely cosmetic and I haven't found a clean fix. Changing the bottle's Wine colours to dark ones made the frame dark, but the file dialogs became hard to use. Turning off Wine's light theme on top of that added an extra white gap. Both made things worse, so I recommend leaving them as they are.
+
 ## Troubleshooting
 - **The installer does nothing.** The `powershell.exe` override is missing or not set to Disabled.
 - **The app never shows a window.** Check that the runner is `sys-wine-…` and that the launch options are set exactly as above.
