@@ -11,7 +11,7 @@ Bottles: https://usebottles.com/
 
 Bottles on Flathub: https://flathub.org/apps/com.usebottles.bottles
 
-Dither Boy only ships for Windows and macOS. It runs well under Wine, but a default Bottles setup gets stuck in four places. This guide goes through the fixes one by one.
+Dither Boy only ships for Windows and macOS. It runs well under Wine, but a default Bottles setup gets stuck in several places. This guide goes through the fixes one by one.
 
 ## Tested with
 - Dither Boy 6.6.6 (`Dither Boy Setup 6.6.6.exe`)
@@ -22,7 +22,7 @@ Dither Boy only ships for Windows and macOS. It runs well under Wine, but a defa
 Tested in November 2026. Other versions may behave differently.
 
 ## Short version
-If you already know your way around Bottles, these are the four changes compared to a default bottle:
+If you already know your way around Bottles, these are the changes compared to a default bottle:
 
 | Problem | What you see | Fix |
 |---|---|---|
@@ -30,6 +30,7 @@ If you already know your way around Bottles, these are the four changes compared
 | App crashes on start | No window, crash right after the license check | Runner **`sys-wine-…`** instead of Soda |
 | App starts but stays invisible | No window, nothing happens | Launch options **`%command% >/dev/null 2>&1`** |
 | Clicks land too low | Thick white bar at the top, you have to click above buttons | **Window Manager Decorations** off |
+| ASCII fonts / FFmpeg won't install | Error after the in-app download | [Install them by hand](#in-app-downloads-ascii-fonts-and-ffmpeg) |
 
 Details on why each one happens are in [Why these fixes are needed](#why-these-fixes-are-needed).
 
@@ -101,6 +102,33 @@ rmdir Pictures/Screenshots Pictures   # only removes them if they are empty
 ln -s "$(xdg-user-dir PICTURES)" Pictures
 ```
 
+## In-app downloads: ASCII fonts and FFmpeg
+Dither Boy downloads two extras when you first need them: the Cascadia Code font for the ASCII mode ("Install ASCII fonts") and FFmpeg for video. On Windows it unpacks both with PowerShell's `Expand-Archive`. Wine doesn't have that, so both installs fail after the download.
+
+The app only checks that the files are in its data folder, so you can put them there yourself. These are the same downloads Dither Boy 6.6.6 uses (newer versions may use different ones). Dither Boy can stay open while you run this:
+
+```sh
+APPDIR="$HOME/.var/app/com.usebottles.bottles/data/bottles/bottles/Dither-Boy/drive_c/users/$USER/AppData/Local/Studio AAA/Dither Boy"
+cd "$(mktemp -d)"
+
+# ASCII fonts: Cascadia Code from Microsoft
+curl -fLO https://github.com/microsoft/cascadia-code/releases/download/v2407.24/CascadiaCode-2407.24.zip
+mkdir -p "$APPDIR/fonts/cascadia-code"
+unzip -j CascadiaCode-2407.24.zip ttf/static/CascadiaCode-Regular.ttf ttf/static/CascadiaCode-Bold.ttf \
+  ttf/static/CascadiaCode-Italic.ttf ttf/static/CascadiaCode-BoldItalic.ttf -d "$APPDIR/fonts/cascadia-code"
+
+# FFmpeg: the build Dither Boy downloads, plus its license file
+curl -fLO https://github.com/dannyvoid/dither-boy-ffmpeg/releases/download/ffmpeg-v1.0.0/ffmpeg-win64.zip
+sha256sum ffmpeg-win64.zip   # should be 34931ab146b17a650be92a1de4ed2d48ea1755402b0f3d9a9f335539379add2d
+mkdir -p "$APPDIR/ffmpeg"
+unzip -j ffmpeg-win64.zip ffmpeg.exe -d "$APPDIR/ffmpeg"
+curl -fL -o "$APPDIR/ffmpeg/COPYING.GPLv2" https://raw.githubusercontent.com/FFmpeg/FFmpeg/master/COPYING.GPLv2
+```
+
+`Dither-Boy` is the bottle's folder name. Bottles replaces spaces with dashes, so change it if you named your bottle differently. Inside the bottle, the Windows user has the same name as your Linux user, hence `$USER`.
+
+Afterwards, open the ASCII mode or the video features again. If Dither Boy still offers to install them, restart it once.
+
 ## Updating
 Close Dither Boy, make sure the `powershell.exe` override is still set to Disabled, then run the new installer with **Run Executable…** like the first time.
 
@@ -158,6 +186,7 @@ bottles-cli run -b "Dither Boy" -p "Dither Boy"
 ## Troubleshooting
 - **The installer does nothing.** The `powershell.exe` override is missing or not set to Disabled.
 - **The app never shows a window.** Check that the runner is `sys-wine-…` and that the launch options are set exactly as above.
+- **"Install ASCII fonts" or the FFmpeg download fails.** See [In-app downloads](#in-app-downloads-ascii-fonts-and-ffmpeg).
 - **Your files don't show up in the open dialog.** See [Getting your files in](#getting-your-files-in).
 - **The app logs** are in the bottle under `drive_c/users/<your user>/AppData/Local/Studio AAA/Dither Boy/logs/`. Open the bottle's C: drive with **Browse** on the bottle page.
 - **Processes left over** after testing: `flatpak kill com.usebottles.bottles` stops everything Bottles started.
