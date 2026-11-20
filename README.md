@@ -1,0 +1,149 @@
+# Dither Boy Linux Setup Guide
+#### Unofficial setup guide for running Dither Boy on Linux using Bottles (Wine)
+
+![Dither Boy running in Bottles on Linux](images/dither-boy-running.png)
+
+Dither Boy: https://ditherboy.com (by Studio AAA, https://studioaaa.com)
+
+Flathub setup: https://flathub.org/setup
+
+Bottles: https://usebottles.com/
+
+Bottles on Flathub: https://flathub.org/apps/com.usebottles.bottles
+
+Dither Boy only ships for Windows and macOS. It runs well under Wine, but a default Bottles setup gets stuck in four places. This guide goes through the fixes one by one.
+
+## Tested with
+- Dither Boy 6.6.6 (`Dither Boy Setup 6.6.6.exe`)
+- Bottles 67.7 from Flathub
+- Runner `sys-wine-11.0` (the Wine build that ships inside the Bottles Flatpak)
+- Fedora 45, KDE Plasma on Wayland, AMD GPU
+
+Tested in November 2026. Other versions may behave differently.
+
+## Short version
+If you already know your way around Bottles, these are the four changes compared to a default bottle:
+
+| Problem | What you see | Fix |
+|---|---|---|
+| Installer quits | Installer closes without installing anything | DLL override `powershell.exe` = **Disabled** |
+| App crashes on start | No window, crash right after the license check | Runner **`sys-wine-…`** instead of Soda |
+| App starts but stays invisible | No window, nothing happens | Launch options **`%command% >/dev/null 2>&1`** |
+| Clicks land too low | Thick white bar at the top, you have to click above buttons | **Window Manager Decorations** off |
+
+Details on why each one happens are in [Why these fixes are needed](#why-these-fixes-are-needed).
+
+## Install Bottles
+Install Bottles from Flathub, either from your software center or with:
+
+```sh
+flatpak install flathub com.usebottles.bottles
+```
+
+## Create the bottle
+1. Click **Create New Bottle…**
+2. Name it `Dither Boy` and choose the **Application** environment.
+3. Under **Runner**, pick the `sys-wine-…` entry (for me `sys-wine-11.0`), **not** the default Soda runner.
+4. Click **Create**.
+
+If you already have a bottle with a different runner, you can change it later under **Settings → Components → Runner**.
+
+## Disable PowerShell (before installing)
+In the bottle, open **Settings**, scroll down to **Compatibility** and open **DLL Overrides**.
+
+1. Type `powershell.exe` into **New Override** and press Enter (or click the ✓ button).
+2. Change the dropdown of the new entry from "Native, then Builtin" to **Disabled**.
+
+You can leave this in place. Dither Boy runs fine with it, and you need it again for every update.
+
+## Install Dither Boy
+1. Download Dither Boy from Studio AAA and unzip it. You get a folder with `Dither Boy Setup 6.6.6.exe` in it.
+2. In the bottle, click **Run Executable…** and pick the setup `.exe`.
+3. Go through the installer.
+
+It installs to `C:\Program Files\Dither Boy`. Afterwards **Dither Boy** shows up in the bottle's **Programs** list, picked up from the Start Menu shortcut the installer creates. If it doesn't, go back to the main Bottles list and into the bottle again. As a last resort, use **Add Shortcuts…** and pick `C:\Program Files\Dither Boy\Dither Boy.exe`.
+
+## Set the launch options
+Click the **⋮** menu next to Dither Boy in the Programs list and choose **Change Launch Options…**. Under **Command Arguments** enter:
+
+```
+%command% >/dev/null 2>&1
+```
+
+and click **Save**.
+
+## Turn off window decorations
+In the bottle's **Settings**, under **Display**, open **Advanced Display Settings**, switch **Window Manager Decorations** off, then click **Save**.
+
+Dither Boy then draws its own title bar with File / Edit / View / Help and its own minimize, maximize and close buttons, like it does on Windows.
+
+## First run
+Start Dither Boy with the ▶ button next to it. You should get the "Welcome to Dither Boy" screen. Click **Activate** and enter your license details.
+
+Use the **email address you bought Dither Boy with**. With a different address, activation fails with either `Unexpected token '<', "<!doctype "... is not valid JSON` or "invalid license key". Both just mean the license server didn't find a license for that email and key.
+
+## Updating
+Close Dither Boy, make sure the `powershell.exe` override is still set to Disabled, then run the new installer with **Run Executable…** like the first time.
+
+## Why these fixes are needed
+
+#### Installer: PowerShell
+The installer was made with electron-builder. Before installing, it uses PowerShell (`Get-CimInstance Win32_Process`) to check whether Dither Boy is already running. Wine's `powershell.exe` is only a stub that always reports success. So the installer thinks Dither Boy is running, fails to close it, and gives up (exit code 2 in silent mode). With PowerShell disabled, the installer falls back to `tasklist`, which works in Wine.
+
+#### Crash on start: Soda runner
+With Soda 11.0-10 (the Bottles default when I tested), the app's main process dies with a stack overflow inside Wine the moment it creates its window. The usual Chromium flags (`--disable-gpu`, `--no-sandbox`, `--in-process-gpu`, `--disable-direct-composition`), the Wine Wayland driver and a virtual desktop don't help. The `sys-wine` runner (plain Wine 11.0) doesn't have the problem.
+
+#### No window: launch options
+Bottles starts programs with their output connected to a pipe. Dither Boy is an Electron app, and its Node.js side can't open that pipe under Wine. So the app's first log message throws an error (`open EBADF`) during startup. The process keeps running but never opens a window. Redirecting the output to `/dev/null` gives it a normal file instead.
+
+#### Click offset: window decorations
+On Windows, Dither Boy hides the normal title bar and draws its own (Electron's `titleBarOverlay`). When Wine also asks your window manager for a title bar, the two disagree about where the window content starts. You get an empty white bar at the top, and every click lands lower than where you point. Without window manager decorations, the window looks and behaves like it does on Windows.
+
+#### Why not run it natively?
+Dither Boy is an Electron app, so in theory you could run its app files with the Linux build of the same Electron version. That doesn't work: most of the app, including the license manager, is shipped as precompiled V8 bytecode, and the Linux build rejects bytecode compiled by the Windows build.
+
+## Command-line version
+Every step above can also be done with `bottles-cli`, which ships inside the Flatpak. These are the commands I actually used. Run them with Bottles closed.
+
+```sh
+alias bottles-cli='flatpak run --command=bottles-cli com.usebottles.bottles'
+BOTTLE=~/.var/app/com.usebottles.bottles/data/bottles/bottles/Dither-Boy
+
+# See which sys-wine runner your Bottles version has
+bottles-cli list components
+
+# Create the bottle
+bottles-cli new --bottle-name "Dither Boy" --environment application --arch win64 --runner sys-wine-11.0
+
+# Disable PowerShell (bottles-cli has no command for DLL overrides, so edit the config of the fresh bottle)
+sed -i 's/^DLL_Overrides: {}$/DLL_Overrides:\n    powershell.exe: d/' "$BOTTLE/bottle.yml"
+
+# The Bottles sandbox can't see ~/Downloads, so copy the installer into the bottle first
+mkdir -p "$BOTTLE/drive_c/installers"
+cp ~/Downloads/DITHER-BOY_6-6-6_WIN_STUDIOAAA/"Dither Boy Setup 6.6.6.exe" "$BOTTLE/drive_c/installers/"
+
+# Silent install. The command returns before the installer is done, so give it a minute
+bottles-cli run -b "Dither Boy" -e "$BOTTLE/drive_c/installers/Dither Boy Setup 6.6.6.exe" -- /S
+
+# Add the program with its launch options
+bottles-cli add -b "Dither Boy" -n "Dither Boy" -p "$BOTTLE/drive_c/Program Files/Dither Boy/Dither Boy.exe" -l '%command% >/dev/null 2>&1'
+
+# Turn off window decorations (the edit only updates the config, the reg command makes the actual change)
+bottles-cli edit -b "Dither Boy" --params decorated:false
+bottles-cli reg add -b "Dither Boy" -k 'HKEY_CURRENT_USER\Software\Wine\X11 Driver' -v Decorated -d N -t REG_SZ
+
+# Start it
+bottles-cli run -b "Dither Boy" -p "Dither Boy"
+```
+
+## Troubleshooting
+- **The installer does nothing.** The `powershell.exe` override is missing or not set to Disabled.
+- **The app never shows a window.** Check that the runner is `sys-wine-…` and that the launch options are set exactly as above.
+- **The app logs** are in the bottle under `drive_c/users/<your user>/AppData/Local/Studio AAA/Dither Boy/logs/`. Open the bottle's C: drive with **Browse** on the bottle page.
+- **Processes left over** after testing: `flatpak kill com.usebottles.bottles` stops everything Bottles started.
+- **Don't start two copies of Bottles or `flatpak run` against the same bottle at the same time.** Each Flatpak instance runs its own Wine server, and two of them on one bottle can corrupt it.
+
+## Other
+This guide is not affiliated with or supported by Studio AAA. Dither Boy is not officially supported on Linux, so some features may not work. Please buy Dither Boy and use your own license; this repo contains no part of the app.
+
+If you have corrections, tips or results with other versions, issues and pull requests are welcome.
