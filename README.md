@@ -82,6 +82,25 @@ Start Dither Boy with the ▶ button next to it. You should get the "Welcome to 
 
 Use the **email address you bought Dither Boy with**. With a different address, activation fails with either `Unexpected token '<', "<!doctype "... is not valid JSON` or "invalid license key". Both just mean the license server didn't find a license for that email and key.
 
+## Getting your files in
+Bottles runs as a Flatpak and only sees its own folders. Inside Dither Boy's open and save dialogs, your home folder (`Z:\home\<you>`) looks almost empty. Give Bottles access to your Pictures folder:
+
+```sh
+flatpak override --user --filesystem=xdg-pictures com.usebottles.bottles
+```
+
+You can also do this in [Flatseal](https://flathub.org/apps/com.github.tchx84.Flatseal) by adding the Filesystem entry `xdg-pictures` for Bottles. Use `xdg-videos` or `xdg-download` the same way if you want those folders too.
+
+The new permission only applies once Bottles fully restarts. Close Dither Boy and Bottles, or run `flatpak kill com.usebottles.bottles` to be sure, then start it again. Your pictures are now under `Z:\home\<you>\Pictures`, and exports can be saved there too.
+
+Optionally, point the bottle's Windows Pictures folder at your real one, so `C:\users\<you>\Pictures` shows your pictures as well:
+
+```sh
+cd ~/.var/app/com.usebottles.bottles/data/bottles/bottles/Dither-Boy/drive_c/users/$USER
+rmdir Pictures/Screenshots Pictures   # only removes them if they are empty
+ln -s "$(xdg-user-dir PICTURES)" Pictures
+```
+
 ## Updating
 Close Dither Boy, make sure the `powershell.exe` override is still set to Disabled, then run the new installer with **Run Executable…** like the first time.
 
@@ -139,6 +158,7 @@ bottles-cli run -b "Dither Boy" -p "Dither Boy"
 ## Troubleshooting
 - **The installer does nothing.** The `powershell.exe` override is missing or not set to Disabled.
 - **The app never shows a window.** Check that the runner is `sys-wine-…` and that the launch options are set exactly as above.
+- **Your files don't show up in the open dialog.** See [Getting your files in](#getting-your-files-in).
 - **The app logs** are in the bottle under `drive_c/users/<your user>/AppData/Local/Studio AAA/Dither Boy/logs/`. Open the bottle's C: drive with **Browse** on the bottle page.
 - **Processes left over** after testing: `flatpak kill com.usebottles.bottles` stops everything Bottles started.
 - **Don't start two copies of Bottles or `flatpak run` against the same bottle at the same time.** Each Flatpak instance runs its own Wine server, and two of them on one bottle can corrupt it.
